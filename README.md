@@ -46,6 +46,25 @@ This project fulfills your assignment requirements:
 5. Open:
    - `http://localhost:5000`
 
+## Docker
+1. Make sure Docker Desktop is running.
+2. Create and update `.env` (same values used for local setup).
+3. Build and start:
+   - `docker compose up --build`
+4. Open:
+   - `http://localhost:5000`
+5. Stop:
+   - `docker compose down`
+
+## GitHub Actions Workflow
+- CI workflow file: `.github/workflows/ci.yml`
+- Triggers on:
+  - push to `main`/`master`
+  - all pull requests
+- Current checks:
+  - `npm ci`
+  - app smoke load (`require('./src/app')`)
+
 ## Twilio Notes
 - For real SMS:
   - set `USE_MOCK_SMS=false`

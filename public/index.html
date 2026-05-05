@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Phone Verification Portal</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="steps">
+        <h2>Verification Flow</h2>
+        <div id="step-register" class="step active">1. Register account</div>
+        <div id="step-login" class="step">2. Login account</div>
+        <div id="step-verify" class="step">3. Verify phone (OTP)</div>
+      </aside>
+
+      <main class="panel">
+        <section id="register-screen" class="screen active">
+          <h3>Create Your Account</h3>
+          <p>Register with mobile number. On success, you will be moved to login.</p>
+          <div class="field">
+            <label>Name</label>
+            <input id="name" placeholder="Enter your name" />
+          </div>
+          <div class="field">
+            <label>Mobile Number</label>
+            <input id="registerPhone" placeholder="9876543210" />
+          </div>
+          <div class="field">
+            <label>Password</label>
+            <input id="password" type="password" placeholder="Enter your password" />
+          </div>
+          <button onclick="register()">Register</button>
+          <button class="secondary" onclick="goTo('login')">Already have account? Login</button>
+          <div id="register-message" class="message"></div>
+        </section>
+
+        <section id="login-screen" class="screen">
+          <h3>Login</h3>
+          <p>After login, you will be redirected to step 3: phone verification.</p>
+          <div class="field">
+            <label>Mobile Number</label>
+            <input id="loginPhone" placeholder="9876543210" />
+          </div>
+          <div class="field">
+            <label>Password</label>
+            <input id="loginPassword" type="password" placeholder="Enter your password" />
+          </div>
+          <button onclick="login()">Login</button>
+          <button class="secondary" onclick="goTo('register')">Back to Register</button>
+          <div id="login-message" class="message"></div>
+        </section>
+
+        <section id="verify-screen" class="screen">
+          <h3>Phone Verification (Assignment Step 3)</h3>
+          <p>Enter phone number, send code, then verify within 2 minutes.</p>
+          <div class="field">
+            <label>Phone Number</label>
+            <input id="phone" placeholder="9876543210" />
+          </div>
+          <button onclick="sendCode()">Send Verification Code</button>
+
+          <div class="field" style="margin-top: 14px;">
+            <label>6 Digit OTP</label>
+            <input id="otp" placeholder="123456" />
+          </div>
+          <button onclick="verifyCode()">Verify Code</button>
+          <button class="secondary" onclick="loadProfile()">Refresh User Status</button>
+          <div id="verify-message" class="message"></div>
+          <div id="profile" class="status-box">No profile data yet.</div>
+          <div class="tiny">
+            Country code is auto-managed as +91. Enter only 10-digit mobile number.
+          </div>
+          <div class="tiny">If using mock mode, OTP appears in backend terminal logs.</div>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      let token = "";
+      const API_BASE = window.location.port === "5000" ? "" : "http://localhost:5000";
+      const DEFAULT_COUNTRY_CODE = "+91";
+
+      const steps = {
+        register: document.getElementById("step-register"),
+        login: document.getElementById("step-login"),
+        verify: document.getElementById("step-verify"),
+      };
+
+      const screens = {
+        register: document.getElementById("register-screen"),
+        login: document.getElementById("login-screen"),
+        verify: document.getElementById("verify-screen"),
+      };
+
+      const showMessage = (id, text, ok) => {
+        const el = document.getElementById(id);
+        el.textContent = text || "";
+        el.className = `message ${ok ? "success" : "error"}`;
+      };
+
+      function goTo(target) {
+        Object.entries(screens).forEach(([key, el]) => {
+          el.classList.toggle("active", key === target);
+        });
+        Object.entries(steps).forEach(([key, el]) => {
+          el.classList.toggle("active", key === target);
+        });
+      }
+
+      const normalizeDigits = (value) => String(value || "").replace(/\D/g, "");
+
+      const toE164Phone = (value) => {
+        let digits = normalizeDigits(value);
+        if (digits.startsWith("91") && digits.length > 10) {
+          digits = digits.slice(-10);
+        }
+        if (digits.length !== 10) return "";
+        return `${DEFAULT_COUNTRY_CODE}${digits}`;
+      };
+
+      async function request(path, method, body) {
+        const url = `${API_BASE}${path}`;
+        try {
+          const res = await fetch(url, {
+            method,
+            headers: {
+              "Content-Type": "application/json",
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: body ? JSON.stringify(body) : undefined,
+          });
+
+          const rawText = await res.text();
+          const data = rawText ? JSON.parse(rawText) : {};
+          return { ok: res.ok, data };
+        } catch (error) {
+          return {
+            ok: false,
+            data: {
+              message:
+                error?.message ||
+                "Unable to reach server. Please confirm backend is running on localhost:5000.",
+            },
+          };
+        }
+      }
+
+      async function register() {
+        const name = document.getElementById("name").value.trim();
+        const localPhone = document.getElementById("registerPhone").value.trim();
+        const phoneNumber = toE164Phone(localPhone);
+        const password = document.getElementById("password").value;
+
+        if (!name || !password) {
+          return showMessage("register-message", "Name and password are required.", false);
+        }
+        if (!phoneNumber) {
+          return showMessage("register-message", "Please enter mobile number.", false);
+        }
+        if (!phoneNumber) {
+          return showMessage(
+            "register-message",
+            "Enter valid 10-digit mobile number. Country code (+91) is added automatically.",
+            false
+          );
+        }
+        if (password.length < 6) {
+          return showMessage("register-message", "Password must be at least 6 characters.", false);
+        }
+
+        showMessage("register-message", "Registering...", true);
+        const { ok, data } = await request("/api/auth/register", "POST", {
+          name,
+          phoneNumber,
+          password,
+        });
+
+        if (!ok) {
+          return showMessage("register-message", data.message || "Registration failed.", false);
+        }
+
+        showMessage("register-message", "Registration successful. Please login now.", true);
+        document.getElementById("loginPhone").value = normalizeDigits(localPhone).slice(-10);
+        setTimeout(() => goTo("login"), 1500);
+      }
+
+      async function login() {
+        showMessage("login-message", "", true);
+        const localPhone = document.getElementById("loginPhone").value.trim();
+        const phoneNumber = toE164Phone(localPhone);
+        if (!localPhone) {
+          return showMessage("login-message", "Please enter mobile number.", false);
+        }
+        if (!phoneNumber) {
+          return showMessage(
+            "login-message",
+            "Enter valid 10-digit mobile number. Country code (+91) is added automatically.",
+            false
+          );
+        }
+        const { ok, data } = await request("/api/auth/login", "POST", {
+          phoneNumber,
+          password: document.getElementById("loginPassword").value,
+        });
+
+        if (!ok || !data.token) {
+          return showMessage("login-message", data.message || "Login failed.", false);
+        }
+
+        token = data.token;
+        showMessage("login-message", "Login successful. Redirecting to phone verification...", true);
+        goTo("verify");
+        loadProfile();
+      }
+
+      async function sendCode() {
+        showMessage("verify-message", "", true);
+        const phoneNumber = toE164Phone(document.getElementById("phone").value.trim());
+        if (!phoneNumber) {
+          return showMessage(
+            "verify-message",
+            "Enter valid 10-digit mobile number. Country code (+91) is added automatically.",
+            false
+          );
+        }
+        const { ok, data } = await request("/api/verification/send-code", "POST", {
+          phoneNumber,
+        });
+
+        if (!ok) {
+          return showMessage("verify-message", data.message || "Failed to send code.", false);
+        }
+
+        showMessage(
+          "verify-message",
+          `Code sent successfully. Expires in ${data.expiresInSeconds || 120} seconds.`,
+          true
+        );
+      }
+
+      async function verifyCode() {
+        showMessage("verify-message", "", true);
+        const phoneNumber = toE164Phone(document.getElementById("phone").value.trim());
+        if (!phoneNumber) {
+          return showMessage(
+            "verify-message",
+            "Enter valid 10-digit mobile number. Country code (+91) is added automatically.",
+            false
+          );
+        }
+        const { ok, data } = await request("/api/verification/verify-code", "POST", {
+          phoneNumber,
+          code: document.getElementById("otp").value.trim(),
+        });
+
+        if (!ok) {
+          return showMessage("verify-message", data.message || "Code verification failed.", false);
+        }
+
+        showMessage("verify-message", "Phone verified successfully.", true);
+        loadProfile();
+      }
+
+      async function loadProfile() {
+        const profileBox = document.getElementById("profile");
+        const { ok, data } = await request("/api/verification/me", "GET");
+        if (!ok) {
+          profileBox.textContent = data.message || "Unable to load profile.";
+          return;
+        }
+        profileBox.textContent = JSON.stringify(data.user, null, 2);
+      }
+    </script>
+  </body>
+</html>

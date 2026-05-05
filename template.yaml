@@ -1,0 +1,36 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Phone verification API using Express + Lambda.
+
+Globals:
+  Function:
+    Timeout: 15
+    Runtime: nodejs20.x
+
+Resources:
+  PhoneVerificationApi:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/lambda.handler
+      CodeUri: .
+      Environment:
+        Variables:
+          MONGODB_URI: ""
+          JWT_SECRET: ""
+          JWT_EXPIRES_IN: "1d"
+          VERIFICATION_CODE_TTL_SECONDS: "120"
+          TWILIO_ACCOUNT_SID: ""
+          TWILIO_AUTH_TOKEN: ""
+          TWILIO_PHONE_NUMBER: ""
+          USE_MOCK_SMS: "true"
+      Events:
+        ApiEvent:
+          Type: Api
+          Properties:
+            Path: /{proxy+}
+            Method: ANY
+        RootApiEvent:
+          Type: Api
+          Properties:
+            Path: /
+            Method: ANY

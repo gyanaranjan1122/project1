@@ -35,8 +35,7 @@ This project fulfills your assignment requirements:
 ## Local Setup
 1. Install dependencies:
    - `npm install`
-2. Create `.env` from template:
-   - copy `.env.example` to `.env`
+2. Create a `.env` file in the project root.
 3. Update env values:
    - `MONGODB_URI`
    - `JWT_SECRET`
@@ -55,6 +54,15 @@ This project fulfills your assignment requirements:
    - `http://localhost:5000`
 5. Stop:
    - `docker compose down`
+
+### Docker Troubleshooting (Windows)
+- If you see `'docker' is not recognized`, Docker Desktop is not installed or not available in PATH.
+- Install Docker Desktop (run PowerShell as Administrator):
+  - `winget install -e --id Docker.DockerDesktop --accept-package-agreements --accept-source-agreements`
+- If installer reports an admin/UAC issue, re-run the same command from an elevated terminal.
+- After install, restart terminal/Cursor and verify:
+  - `docker --version`
+  - `docker compose version`
 
 ## GitHub Actions Workflow
 - CI workflow file: `.github/workflows/ci.yml`
